@@ -102,7 +102,8 @@ aws_public_ip() {
   if [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "$ip"; else echo "none"; fi
 }
 
-echo "GPU: $GPU_NAME (${GPU_MEM} MiB) | ${W}x${H} @ ${FPS} | prompt enhancer: $PE_BACKEND"
+echo "GPU: $GPU_NAME (${GPU_MEM} MiB) | inference ${W}x${H} @ ${FPS} | PE: $PE_BACKEND"
+echo "End-upscale: mode=${JOYOMNI_END_UPSCALE_MODE:-ai} output=${JOYOMNI_END_UPSCALE_WIDTH:-1920}x${JOYOMNI_END_UPSCALE_HEIGHT:-1080} tile=${JOYOMNI_END_UPSCALE_TILE:-512}"
 echo "Workspace: $WS"
 echo "Log: $LOG"
 echo

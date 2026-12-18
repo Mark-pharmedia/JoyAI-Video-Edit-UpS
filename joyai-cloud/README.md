@@ -40,3 +40,53 @@ JOYOMNI_END_UPSCALE_MODE=off bash ~/joyai-cloud/run_cloud.sh 480
 ```bash
 JOYOMNI_END_UPSCALE_MODE=classic bash ~/joyai-cloud/run_cloud.sh 480
 ```
+
+## 測試 JoyAI + upscale（建議流程）
+
+JoyAI 需要 **NVIDIA GPU**（M1 本機無法跑完整串流）。在 **AWS g7e**（或 RunPod 96GB 級）上：
+
+### 1. 準備機器
+```bash
+# 從本機把腳本拷到 EC2（或在機器上 git clone fork 後用 repo 內 joyai-cloud/）
+scp -i key.pem -r joyai-cloud ubuntu@<EC2_IP>:~/
+```
+
+若 `$WS/JoyAI-Video-Edit` 已是**舊的 upstream** clone，先刪掉或手動 `git pull` 你的 fork，否則沒有 upscale 程式碼：
+```bash
+cd ~/workspace/JoyAI-Video-Edit   # 或 /workspace/JoyAI-Video-Edit
+git remote -v
+git pull origin main
+bash deploy/scripts/download_end_upscale_weights.sh deploy/deps/checkpoints/upscale
+```
+
+### 2. 第一次啟動（含 setup，約 1–2 小時）
+```bash
+tmux new -s joy
+bash ~/joyai-cloud/run_cloud.sh 480
+```
+
+日誌裡應出現：
+- `#####[STREAM] end-upscale: ai -> 1920x1080 ...`
+- 若 AI 有載入：`end-upscale AI preloaded on cuda`
+- 最後：`Uvicorn running`
+
+本機瀏覽器（SSH tunnel）：
+```bash
+ssh -i key.pem -L 8080:localhost:8080 ubuntu@<EC2_IP>
+# 開 http://localhost:8080/
+```
+
+### 3. A/B 對照（同一台 GPU）
+| 輪次 | 指令 | 預期 |
+|------|------|------|
+| A | 預設 `run_cloud.sh 480` | 下傳約 **1080p**，細節較銳 |
+| B | `JOYOMNI_END_UPSCALE_MODE=off bash ~/joyai-cloud/run_cloud.sh 480` | 下傳約 **840×480**，較糊 |
+
+兩輪都用 webcam、同一條 edit prompt；全螢幕看輸出畫面，或開錄影比對。
+
+### 4. 若 AI 失敗
+日誌會出現 `end-upscale AI fallback classic`；檢查權重：
+`ls -lh $WS/JoyAI-Video-Edit/deploy/deps/checkpoints/upscale/RealESRGAN_x2plus.pth`
+
+### 5. 效能調校
+FPS 明顯下降時：`JOYOMNI_END_UPSCALE_TILE=256` 或 `MODE=classic`。
