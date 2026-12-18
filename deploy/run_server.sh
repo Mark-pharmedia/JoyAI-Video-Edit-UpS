@@ -58,6 +58,13 @@ DEVICE="${JOYOMNI_DEVICE:-cuda:0}"
 HOST="${JOYOMNI_HOST:-0.0.0.0}"
 PORT="${JOYOMNI_PORT:-8080}"
 
+# End-stage downlink upscale (decoded RGB -> optional SR -> JPEG/h264).
+export JOYOMNI_END_UPSCALE_MODE="${JOYOMNI_END_UPSCALE_MODE:-off}"
+export JOYOMNI_END_UPSCALE_WIDTH="${JOYOMNI_END_UPSCALE_WIDTH:-0}"
+export JOYOMNI_END_UPSCALE_HEIGHT="${JOYOMNI_END_UPSCALE_HEIGHT:-0}"
+export JOYOMNI_END_UPSCALE_TILE="${JOYOMNI_END_UPSCALE_TILE:-512}"
+export JOYOMNI_END_UPSCALE_PRELOAD="${JOYOMNI_END_UPSCALE_PRELOAD:-0}"
+
 python xvideo/serving/serve_joyomni_streaming.py \
   --dit-ckpt          "$DIT_CKPT" \
   --vae-ckpt          "$VAE_CKPT" \

@@ -1,0 +1,2 @@
+# Optional end-stage Real-ESRGAN (spandrel). Install after deploy/requirements.txt on GPU hosts.
+spandrel>=0.4.0

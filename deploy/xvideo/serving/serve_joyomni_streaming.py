@@ -699,6 +699,8 @@ def create_app(args: argparse.Namespace) -> FastAPI:
         with app.state.runtime_lock:
             if app.state.runtime is None:
                 _preload_gate_detectors(args)
+                from xvideo.serving.end_upscale import EndUpscaleConfig, EndUpscaleProcessor
+
                 runtime = JoyOmniRuntime.load(
                     args.dit_ckpt,
                     vae_ckpt=args.vae_ckpt,
@@ -713,6 +715,9 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                     warmup_height=args.height,
                     warmup_width=args.width,
                 )
+                upscale_cfg = EndUpscaleConfig.from_args(args)
+                runtime.end_upscale = EndUpscaleProcessor(upscale_cfg)
+                runtime.end_upscale.warmup_log()
                 if args.pe_backend == "qwen":
                     from xvideo.serving.pe_qwen import MODEL_ID, MODEL_REVISION, QwenRuntime
                     pe_path = args.pe_ckpt
@@ -2238,6 +2243,29 @@ def build_parser() -> argparse.ArgumentParser:
                         default=os.environ.get("JOYOMNI_DOWNLINK_CODEC", "auto"),
                         help="Downlink transport. 'auto' honors browser h264 (saves bandwidth; display-only, does not affect generated identity). 'mjpeg' forces JPEG. Default auto.")
     parser.add_argument("--prompt", type=str, default="Keep the person and scene temporally consistent while applying the requested edit.")
+    parser.add_argument(
+        "--end-upscale-mode",
+        choices=("off", "classic", "ai"),
+        default=os.environ.get("JOYOMNI_END_UPSCALE_MODE", "off"),
+        help="Post-decode downlink upscale (after VAE, before JPEG/h264 pack).",
+    )
+    parser.add_argument(
+        "--end-upscale-width",
+        type=int,
+        default=int(os.environ.get("JOYOMNI_END_UPSCALE_WIDTH", "0") or 0),
+        help="Output width for end upscale (0 = same as decoded frame).",
+    )
+    parser.add_argument(
+        "--end-upscale-height",
+        type=int,
+        default=int(os.environ.get("JOYOMNI_END_UPSCALE_HEIGHT", "0") or 0),
+        help="Output height for end upscale (0 = same as decoded frame).",
+    )
+    parser.add_argument(
+        "--end-upscale-weights",
+        default=os.environ.get("JOYOMNI_END_UPSCALE_WEIGHTS", "").strip() or None,
+        help="Real-ESRGAN .pth for --end-upscale-mode ai.",
+    )
     parser.add_argument("--profile-timings", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--kv-reset-frames", type=int, default=600)
     parser.add_argument("--max-temporal-ids", type=int, default=8)

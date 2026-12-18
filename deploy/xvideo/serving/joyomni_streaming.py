@@ -21,6 +21,7 @@ from xvideo.models.pipeline import (
 )
 from xvideo.serving.graph_runner import GRAPH_WINDOW_CHUNKS, StreamingGraphRunner, graph_env_enabled
 from xvideo.utils import _dynamic_resize_from_bucket, seed_everything
+from xvideo.serving.end_upscale import EndUpscaleConfig, EndUpscaleProcessor
 
 DEFAULT_REFERENCE_IMG_IV2V_BASESIZE = 768
 
@@ -194,6 +195,7 @@ class JoyOmniRuntime:
         decode_vae: torch.nn.Module | None = None,
         pseudo_encode_vae: torch.nn.Module | None = None,
         postprocess_device: torch.device | None = None,
+        end_upscale: EndUpscaleProcessor | None = None,
     ):
         self.cfg = cfg
         self.pipeline = pipeline
@@ -201,6 +203,7 @@ class JoyOmniRuntime:
         self.decode_vae = decode_vae or pipeline.vae
         self.pseudo_encode_vae = pseudo_encode_vae or self.decode_vae
         self.postprocess_device = postprocess_device or _module_device(self.pseudo_encode_vae)
+        self.end_upscale = end_upscale or EndUpscaleProcessor(EndUpscaleConfig.from_env())
         self.dit_lock = threading.Lock()
         self.output_quality = 60
         self.lossless_output = False
@@ -1788,6 +1791,12 @@ class JoyOmniV2VStreamingSession:
         self._store_decode_pseudo_latent(chunk_idx + 1, pseudo_latent)
         del prev_pixels, pseudo_enc, pseudo_latent
 
+    def _apply_end_upscale_rgb_batch(self, arr: np.ndarray) -> np.ndarray:
+        proc = self.runtime.end_upscale
+        if proc is None or not proc.enabled:
+            return arr
+        return proc.apply_batch(arr)
+
     @torch.no_grad()
     def _pack_decoded_pixels(
         self,
@@ -1810,7 +1819,9 @@ class JoyOmniV2VStreamingSession:
             .contiguous()
         )
         if self.runtime.lossless_output or self.settings.output_codec == "h264":
-            return list(frames_u8.cpu().numpy())
+            arr = frames_u8.cpu().numpy()
+            arr = self._apply_end_upscale_rgb_batch(arr)
+            return list(arr)
 
         quality = max(1, min(100, int(self.runtime.output_quality)))
         global _NVJPEG_OK
@@ -1832,6 +1843,7 @@ class JoyOmniV2VStreamingSession:
                 print(f"#####[STREAM] nvJPEG encode failed, falling back to cv2: {exc!r}", flush=True)
 
         arr = frames_u8.cpu().numpy()
+        arr = self._apply_end_upscale_rgb_batch(arr)
         started = time.perf_counter()
 
         import cv2
