@@ -64,6 +64,8 @@ if [ "$GPU_MEM" -lt 60000 ]; then
   # 32 GB class (RTX 5090): official low-VRAM config, PE off, 480p only.
   EXTRA_ENV+=(JOYOMNI_LOW_VRAM=1 JOYOMNI_FP8_FAST_ACCUM=1)
   PE_BACKEND=none
+  # If SageAttention is not installed, the server logs it and falls back to SDPA.
+  [[ "$GPU_NAME" == *5090* ]] && EXTRA_ENV+=(JOYOMNI_SAGE_ATTN=1)
   if [ "$RES" = 720 ]; then echo "720p needs a 96 GB card; using 480p."; RES=480; fi
 fi
 

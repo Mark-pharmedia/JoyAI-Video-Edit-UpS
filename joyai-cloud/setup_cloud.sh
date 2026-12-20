@@ -112,6 +112,9 @@ nvcc --version | grep release
 CCBIN_FLAG=""
 if [ -x /usr/bin/g++ ]; then export CC=/usr/bin/gcc CXX=/usr/bin/g++; CCBIN_FLAG="-ccbin=/usr/bin/g++"; fi
 
+RAM_GB=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)
+JOBS=$(( RAM_GB / 6 )); [ "$JOBS" -gt "$(nproc)" ] && JOBS=$(nproc); [ "$JOBS" -gt 16 ] && JOBS=16; [ "$JOBS" -lt 1 ] && JOBS=1
+
 # ---------------------------------------------------------------- 5. joyomni_ops (FP8 kernels)
 step 5 "joyomni_ops (FP8 kernels)"
 if python -c "import joyomni_ops, sys; sys.exit(0 if joyomni_ops.has_fp8() else 1)" 2>/dev/null; then
@@ -121,11 +124,26 @@ else
   git -C deploy/tmp/cutlass checkout dcf215af
   export JOYOMNI_OPS_CUDA_ARCHS=$(python -c "import torch; cc = torch.cuda.get_device_capability(0); print(f'{cc[0]}{cc[1]}a' if cc[0] >= 9 else f'{cc[0]}{cc[1]}')")
   echo "building for sm_$JOYOMNI_OPS_CUDA_ARCHS"
-  RAM_GB=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)
-  JOBS=$(( RAM_GB / 6 )); [ "$JOBS" -gt "$(nproc)" ] && JOBS=$(nproc); [ "$JOBS" -gt 16 ] && JOBS=16; [ "$JOBS" -lt 1 ] && JOBS=1
   rm -rf deploy/joyomni_ops/build
   JOYOMNI_OPS_CUTLASS_DIR="$REPO_DIR/deploy/tmp/cutlass" MAX_JOBS=$JOBS NVCC_APPEND_FLAGS="$CCBIN_FLAG" \
     python -m pip install -v --no-build-isolation ./deploy/joyomni_ops 2>&1 | tee "$LOG_DIR/build_joyomni_ops.log"
+fi
+
+# ---------------------------------------------------------------- 5b. SageAttention (RTX 5090 only)
+# Other cards are faster on SDPA/FA4 (DEPLOYMENT.md section 2). The patch is required for CUDA graphs.
+if [[ "$GPU_NAME" == *5090* ]]; then
+  step 5b "SageAttention (RTX 5090)"
+  if python -c "import sageattention" 2>/dev/null; then
+    echo "already installed"
+  else
+    SAGE_DIR="$REPO_DIR/deploy/tmp/SageAttention"
+    [ -d "$SAGE_DIR" ] || git clone https://github.com/thu-ml/SageAttention.git "$SAGE_DIR"
+    git -C "$SAGE_DIR" checkout -f d1a57a546c3d395b1ffcbeecc66d81db76f3b4b5
+    git -C "$SAGE_DIR" apply "$REPO_DIR/deploy/sageattention-cudagraph-stream.patch"
+    (cd "$SAGE_DIR" && TORCH_CUDA_ARCH_LIST=12.0 EXT_PARALLEL=4 MAX_JOBS=$JOBS \
+      NVCC_APPEND_FLAGS="$CCBIN_FLAG --threads 8" python setup.py install) 2>&1 | tee "$LOG_DIR/build_sageattention.log"
+    python -c "import sageattention"
+  fi
 fi
 
 # ---------------------------------------------------------------- 6. prompt enhancer wheel
