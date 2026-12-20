@@ -7,7 +7,7 @@ sdk: docker
 app_port: 7860
 pinned: false
 license: apache-2.0
-suggested_hardware: a10g-large
+suggested_hardware: rtx-pro-6000
 startup_duration_timeout: 3h
 short_description: Fork with end-stage Real-ESRGAN upscale (480p edit → 1080 downlink)
 ---
@@ -21,20 +21,19 @@ At **runtime** (with GPU) it clones [Mark-pharmedia/JoyAI-Video-Edit-UpS](https:
 
 1. **New Space** on [huggingface.co/new-space](https://huggingface.co/new-space)  
    - SDK: **Docker**  
-   - Hardware: **GPU** — at least **A10G large (48GB)** for 480p; **96GB class** for 720p + upscale + PE.  
-   - Enable **Persistent storage** (`/data`) — required for weights and conda env.
+   - Visibility: **Private** (the server handles one user at a time and has no login).
+   - Hardware: **1x Nvidia RTX PRO 6000** (96 GB). A10G (24 GB) is too small: low-VRAM mode peaks at about 28 GB.
+   - Storage: none needed for a first test. The disk is ephemeral, so every restart (including wake from sleep) repeats the full setup.
 
 2. **Push only this folder** as the Space git root (not the whole monorepo):
 
    ```bash
-   cd deploy/hf-space
-   git init && git add README.md Dockerfile entrypoint.sh .dockerignore
-   git commit -m "HF Docker Space for JoyAI-Video-Edit-UpS"
-   git remote add space https://huggingface.co/spaces/<your-user>/<your-space>
-   git push -u space main
+   # run from the root of this repo
+   git clone https://huggingface.co/spaces/<your-user>/<your-space> ../joyai-space
+   cp deploy/hf-space/{README.md,Dockerfile,entrypoint.sh,.dockerignore} ../joyai-space/
+   cd ../joyai-space
+   git add -A && git commit -m "HF Docker Space for JoyAI-Video-Edit-UpS" && git push
    ```
-
-   Or: duplicate structure manually in the Space Files tab (upload these 4 files).
 
 3. **Space → Settings → Variables** (optional):
 
@@ -44,7 +43,7 @@ At **runtime** (with GPU) it clones [Mark-pharmedia/JoyAI-Video-Edit-UpS](https:
    | `JOYOMNI_END_UPSCALE_MODE` | `ai` | `off` / `classic` / `ai` |
    | `JOYOMNI_END_UPSCALE_WIDTH` | `1920` | |
    | `JOYOMNI_END_UPSCALE_HEIGHT` | `1080` | |
-   | `PE` | `0` on &lt;60GB VRAM | Set `PE=1` only on 96GB+ |
+   | `PE` | `0` | `1` installs the local prompt enhancer (96 GB GPU, about 20 GB more to download) |
    | `HF_TOKEN` | (set as Secret) | Faster Hub downloads |
 
 4. First **Running** boot can take **1–2 hours** (conda, `joyomni_ops` build, checkpoints). Watch **Logs** for `Uvicorn running`.
@@ -57,10 +56,10 @@ HF Docker Spaces expect a **`README.md` YAML header** at the **Space repo root**
 
 ## Costs
 
-GPU Space is **billed by hardware uptime** (+ persistent volume). Sleep settings reduce cost when idle.
+The GPU is **billed while Starting and Running**, so first-boot setup is billed too. Upgraded hardware never sleeps by default: **pause the Space when you finish**, and set a sleep time as a safety net.
 
 ## Troubleshooting
 
-- **Build OK but app dies**: open Logs — usually missing `/data`, OOM, or setup incomplete. Rebuild after attaching storage.  
+- **Build OK but app dies**: open Logs — usually out of memory or an incomplete setup.  
 - **Port**: must listen on **7860** (`JOYOMNI_PORT` is set in `entrypoint.sh`).  
 - **32GB GPU**: `PE=0`, `JOYOMNI_LOW_VRAM=1` is set automatically in `run_cloud.sh`; try `JOYOMNI_END_UPSCALE_MODE=classic` if OOM.
