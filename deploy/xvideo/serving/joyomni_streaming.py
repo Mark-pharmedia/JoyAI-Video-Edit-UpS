@@ -1823,6 +1823,12 @@ class JoyOmniV2VStreamingSession:
             arr = self._apply_end_upscale_rgb_batch(arr)
             return list(arr)
 
+        # Upscale before choosing an encoder so nvJPEG and cv2 both get the final frames.
+        end_upscale = self.runtime.end_upscale
+        if end_upscale is not None and end_upscale.enabled:
+            arr = self._apply_end_upscale_rgb_batch(frames_u8.cpu().numpy())
+            frames_u8 = torch.from_numpy(arr).to(post_device)
+
         quality = max(1, min(100, int(self.runtime.output_quality)))
         global _NVJPEG_OK
         if _NVJPEG_OK and frames_u8.device.type == "cuda":
@@ -1843,7 +1849,6 @@ class JoyOmniV2VStreamingSession:
                 print(f"#####[STREAM] nvJPEG encode failed, falling back to cv2: {exc!r}", flush=True)
 
         arr = frames_u8.cpu().numpy()
-        arr = self._apply_end_upscale_rgb_batch(arr)
         started = time.perf_counter()
 
         import cv2
