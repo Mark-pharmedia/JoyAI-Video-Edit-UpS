@@ -9,7 +9,7 @@ pinned: false
 license: apache-2.0
 suggested_hardware: rtx-pro-6000
 startup_duration_timeout: 3h
-short_description: Fork with end-stage Real-ESRGAN upscale (480p edit → 1080 downlink)
+short_description: Real-time AI video editing with 1080p upscaled output
 ---
 
 # JoyAI-Video-Edit-UpS on Hugging Face (Docker GPU)
