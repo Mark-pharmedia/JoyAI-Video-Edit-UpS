@@ -6,7 +6,7 @@ from typing import Any, Optional
 import cv2
 import numpy as np
 
-from .config import EndUpscaleConfig
+from .config import MODES, EndUpscaleConfig
 
 
 def _letterbox_rgb(frame: np.ndarray, out_w: int, out_h: int, interpolation: int) -> np.ndarray:
@@ -48,6 +48,7 @@ def _classic_rgb(frame: np.ndarray, out_w: int, out_h: int) -> np.ndarray:
 class EndUpscaleProcessor:
     def __init__(self, config: EndUpscaleConfig) -> None:
         self.config = config
+        self.mode = config.mode
         self._lock = threading.Lock()
         self._model: Any = None
         self._device = "cpu"
@@ -56,7 +57,16 @@ class EndUpscaleProcessor:
 
     @property
     def enabled(self) -> bool:
-        return self.config.enabled
+        return self.mode != "off"
+
+    def set_mode(self, mode: Any) -> bool:
+        """Switch mode at runtime; takes effect on the next chunk."""
+        if mode not in MODES:
+            return False
+        if mode != self.mode:
+            self.mode = mode
+            print(f"#####[STREAM] {self.describe()}", flush=True)
+        return True
 
     def describe(self) -> str:
         if not self.enabled:
@@ -64,7 +74,7 @@ class EndUpscaleProcessor:
         tw = self.config.out_width or "auto"
         th = self.config.out_height or "auto"
         return (
-            f"end-upscale: {self.config.mode} -> {tw}x{th} "
+            f"end-upscale: {self.mode} -> {tw}x{th} "
             f"(tile={self.config.tile}, weights={self.config.weights_path.name})"
         )
 
@@ -81,19 +91,20 @@ class EndUpscaleProcessor:
 
     def apply_batch(self, frames_rgb: np.ndarray) -> np.ndarray:
         """frames_rgb: (T,H,W,3) uint8 RGB."""
-        if not self.enabled or frames_rgb.size == 0:
+        mode = self.mode  # one mode per chunk: every frame must share a size
+        if mode == "off" or frames_rgb.size == 0:
             return frames_rgb
         _, h, w, _ = frames_rgb.shape
         out_w, out_h = _target_size(self.config, h, w)
         out = np.empty((frames_rgb.shape[0], out_h, out_w, 3), dtype=np.uint8)
         for i in range(frames_rgb.shape[0]):
-            out[i] = self._apply_one(frames_rgb[i], out_w, out_h)
+            out[i] = self._apply_one(frames_rgb[i], out_w, out_h, mode)
         return out
 
-    def _apply_one(self, frame: np.ndarray, out_w: int, out_h: int) -> np.ndarray:
-        if self.config.mode == "classic":
+    def _apply_one(self, frame: np.ndarray, out_w: int, out_h: int, mode: str) -> np.ndarray:
+        if mode == "classic":
             return _classic_rgb(frame, out_w, out_h)
-        if self.config.mode == "ai":
+        if mode == "ai":
             try:
                 return self._ai_rgb(frame, out_w, out_h)
             except Exception as exc:  # noqa: BLE001

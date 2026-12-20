@@ -645,7 +645,9 @@ class _SegmentedRecorder:
                 pts = round(t_capture_ms - seg_t0)
                 if pts <= last_pts:
                     pts = last_pts + 1
-                frame = av.VideoFrame.from_image(image).reformat(format="yuv420p")
+                frame = av.VideoFrame.from_image(image).reformat(
+                    # Upscale mode can change mid-recording; keep the size it started with.
+                    width=self._width, height=self._height, format="yuv420p")
                 frame.pts = pts
                 frame.time_base = time_base
                 for packet in stream.encode(frame):
@@ -756,6 +758,7 @@ def create_app(args: argparse.Namespace) -> FastAPI:
             "seed": args.seed,
             "kv_reset_frames": args.kv_reset_frames,
             "output_quality": args.output_quality,
+            "end_upscale_mode": args.end_upscale_mode,
             "detection_mode": default_detection,
             "static_diff_thresh": args.static_diff_thresh,
             "freeze_kv_on_static": args.freeze_kv_on_static,
@@ -1536,6 +1539,8 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                             continue
                         kv_reset_frames = max(0, int(payload.get("kv_reset_frames", args.kv_reset_frames)))
                         output_quality = max(1, min(100, int(payload.get("output_quality", output_quality))))
+                        if not runtime.end_upscale.set_mode(payload.get("end_upscale_mode")):
+                            runtime.end_upscale.set_mode(runtime.end_upscale.config.mode)
                         lossless_mode = str(payload.get("source", "")) == "file"
                         _up_allow = args.uplink_codec == "auto" and not lossless_mode
                         _dn_allow = args.downlink_codec == "auto" and not lossless_mode
@@ -1774,6 +1779,9 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                             "ts": time.time() * 1000.0,
                             "up_ms": None if _up_ms is None else round(_up_ms, 1),
                         })
+                        continue
+                    elif msg_type == "set_end_upscale":
+                        runtime.end_upscale.set_mode(payload.get("value"))
                         continue
                     elif msg_type == "set_output_quality":
                         try:

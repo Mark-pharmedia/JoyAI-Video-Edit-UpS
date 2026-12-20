@@ -286,6 +286,14 @@
       <input id="downQualityUi" type="hidden" />
     </span>
     <span class="kvreset-field keep-min">
+      <span data-i18n="end_upscale">画面放大</span>
+      <span id="upscaleTier" class="qtier">
+        <button type="button" data-upscale="off" data-i18n="upscale_off">关闭</button>
+        <button type="button" data-upscale="classic">Classic</button>
+        <button type="button" data-upscale="ai">AI</button>
+      </span>
+    </span>
+    <span class="kvreset-field keep-min">
       <span data-i18n="frame_speed">送帧速度</span>
       <span id="fpsTier" class="qtier">
         <button type="button" data-fps="32">32</button>
@@ -347,6 +355,8 @@ const I18N = {
     upload_quality: "上传清晰度",
     download_quality: "下载清晰度",
     frame_speed: "送帧速度",
+    end_upscale: "画面放大",
+    upscale_off: "关闭",
     q_low: "低", q_mid: "中", q_high: "高", q_auto: "自动",
     scene_label: "例子：",
     pe_enhanced_label: "增强提示词",
@@ -410,6 +420,8 @@ const I18N = {
     upload_quality: "Upload quality",
     download_quality: "Download quality",
     frame_speed: "Frame rate",
+    end_upscale: "Upscale",
+    upscale_off: "Off",
     q_low: "Low", q_mid: "Mid", q_high: "High", q_auto: "Auto",
     scene_label: "Examples:",
     pe_enhanced_label: "Enhanced prompt",
@@ -1608,6 +1620,7 @@ async function beginSession() {
     seed: SERVER_DEFAULTS.seed,
     kv_reset_frames: Math.max(0, Math.floor(Number(sessionConfig.kv_reset_frames) || 0)),
     output_quality: Number(downQualityUi.value),
+    end_upscale_mode: sessionConfig.end_upscale_mode,
     fps: sendTargetFps(),
     output_codec: h264DecodeOk ? "h264" : "mjpeg",
     input_codec: upCodecH264 ? "h264" : "mjpeg"
@@ -2718,6 +2731,21 @@ if (qtierEl) {
     });
   }
 }
+const upscaleTierEl = document.getElementById("upscaleTier");
+function highlightUpscale() {
+  for (const b of upscaleTierEl.querySelectorAll("button")) {
+    b.classList.toggle("on", b.getAttribute("data-upscale") === sessionConfig.end_upscale_mode);
+  }
+}
+for (const b of upscaleTierEl.querySelectorAll("button")) {
+  b.addEventListener("click", () => {
+    sessionConfig.end_upscale_mode = b.getAttribute("data-upscale");
+    highlightUpscale();
+    if (ws && ws.readyState === WebSocket.OPEN && sessionGranted) {
+      try { ws.send(JSON.stringify({ session_id: activeSessionId, type: "set_end_upscale", value: sessionConfig.end_upscale_mode })); } catch (err) {}
+    }
+  });
+}
 const fpsTierEl = document.getElementById("fpsTier");
 if (fpsTierEl) {
   for (const b of fpsTierEl.querySelectorAll("button")) {
@@ -2779,6 +2807,7 @@ for (const id of ["faceDetection", "fullBodyDetection"]) {
   });
 }
 function applyServerDefaults() {
+  highlightUpscale();
   for (const b of fpsTierEl.querySelectorAll("button")) {
     b.classList.toggle("on", Number(b.getAttribute("data-fps")) === sessionConfig.fps);
   }

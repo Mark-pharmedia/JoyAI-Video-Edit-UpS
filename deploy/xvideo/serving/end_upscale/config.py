@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-_MODES = frozenset({"off", "classic", "ai"})
+MODES = frozenset({"off", "classic", "ai"})
 
 _DEPLOY_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_WEIGHTS = _DEPLOY_ROOT / "deps" / "checkpoints" / "upscale" / "RealESRGAN_x2plus.pth"
@@ -33,7 +33,7 @@ class EndUpscaleConfig:
     preload: bool = False
 
     def __post_init__(self) -> None:
-        mode = self.mode if self.mode in _MODES else "off"
+        mode = self.mode if self.mode in MODES else "off"
         object.__setattr__(self, "mode", mode)
         object.__setattr__(self, "weights_path", Path(self.weights_path))
 
