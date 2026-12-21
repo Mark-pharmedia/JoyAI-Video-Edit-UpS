@@ -26,6 +26,6 @@ export JOYOMNI_HOST="${JOYOMNI_HOST:-0.0.0.0}"
 export JOYOMNI_END_UPSCALE_MODE="${JOYOMNI_END_UPSCALE_MODE:-ai}"
 export JOYOMNI_END_UPSCALE_PRELOAD="${JOYOMNI_END_UPSCALE_PRELOAD:-1}"
 
-RES="${JOYOMNI_RES:-480}"
+RES="${JOYOMNI_RES:-720}"
 echo "==== Starting JoyAI + upscale (${RES}p) on :${JOYOMNI_PORT}"
 exec bash joyai-cloud/run_cloud.sh "$RES"

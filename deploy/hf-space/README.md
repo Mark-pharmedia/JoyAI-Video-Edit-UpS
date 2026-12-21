@@ -40,6 +40,7 @@ At **runtime** (with GPU) it clones [Mark-pharmedia/JoyAI-Video-Edit-UpS](https:
    | Variable | Default | |
    |----------|---------|--|
    | `JOYAI_REPO` | `https://github.com/Mark-pharmedia/JoyAI-Video-Edit-UpS.git` | Private fork: use `https://<token>@github.com/...` or HF secret |
+   | `JOYOMNI_RES` | `720` | `480` or `720`. 720 = 1248×720 @ 16fps (needs ~96 GB). `480` if the card is smaller |
    | `JOYOMNI_END_UPSCALE_MODE` | `ai` | `off` / `classic` / `ai` |
    | `JOYOMNI_END_UPSCALE_WIDTH` / `HEIGHT` | auto | unset = x2 if it fits 1080p, else letterbox to 1920×1080 |
    | `PE` | `0` | `1` installs the local prompt enhancer (96 GB GPU, about 20 GB more to download) |
