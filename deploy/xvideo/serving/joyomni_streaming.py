@@ -1791,11 +1791,11 @@ class JoyOmniV2VStreamingSession:
         self._store_decode_pseudo_latent(chunk_idx + 1, pseudo_latent)
         del prev_pixels, pseudo_enc, pseudo_latent
 
-    def _apply_end_upscale_rgb_batch(self, arr: np.ndarray) -> np.ndarray:
+    def _apply_end_upscale_u8(self, frames_u8: torch.Tensor) -> torch.Tensor:
         proc = self.runtime.end_upscale
         if proc is None or not proc.enabled:
-            return arr
-        return proc.apply_batch(arr)
+            return frames_u8
+        return proc.apply_tensor(frames_u8)
 
     @torch.no_grad()
     def _pack_decoded_pixels(
@@ -1819,15 +1819,11 @@ class JoyOmniV2VStreamingSession:
             .contiguous()
         )
         if self.runtime.lossless_output or self.settings.output_codec == "h264":
-            arr = frames_u8.cpu().numpy()
-            arr = self._apply_end_upscale_rgb_batch(arr)
-            return list(arr)
+            frames_u8 = self._apply_end_upscale_u8(frames_u8)
+            return list(frames_u8.cpu().numpy())
 
         # Upscale before choosing an encoder so nvJPEG and cv2 both get the final frames.
-        end_upscale = self.runtime.end_upscale
-        if end_upscale is not None and end_upscale.enabled:
-            arr = self._apply_end_upscale_rgb_batch(frames_u8.cpu().numpy())
-            frames_u8 = torch.from_numpy(arr).to(post_device)
+        frames_u8 = self._apply_end_upscale_u8(frames_u8)
 
         quality = max(1, min(100, int(self.runtime.output_quality)))
         global _NVJPEG_OK
@@ -1837,7 +1833,6 @@ class JoyOmniV2VStreamingSession:
                 chw = frames_u8.permute(0, 3, 1, 2).contiguous()
                 torch.cuda.current_stream(chw.device).synchronize()
                 encoded = _tv_encode_jpeg(list(chw.unbind(0)), quality=quality)
-                torch.cuda.synchronize(chw.device)
                 jpegs = [bytes(e.cpu().numpy()) for e in encoded]
                 if profile is not None:
                     profile["jpeg_encode_s"] = float(profile.get("jpeg_encode_s", 0.0)) + (

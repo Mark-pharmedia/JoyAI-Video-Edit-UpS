@@ -59,10 +59,8 @@ HOST="${JOYOMNI_HOST:-0.0.0.0}"
 PORT="${JOYOMNI_PORT:-8080}"
 
 # End-stage downlink upscale (decoded RGB -> optional SR -> JPEG/h264).
+# Width/height/tile default to auto when unset (x2 if it fits 1080p, else letterbox; full-frame SR with OOM tile fallback).
 export JOYOMNI_END_UPSCALE_MODE="${JOYOMNI_END_UPSCALE_MODE:-off}"
-export JOYOMNI_END_UPSCALE_WIDTH="${JOYOMNI_END_UPSCALE_WIDTH:-0}"
-export JOYOMNI_END_UPSCALE_HEIGHT="${JOYOMNI_END_UPSCALE_HEIGHT:-0}"
-export JOYOMNI_END_UPSCALE_TILE="${JOYOMNI_END_UPSCALE_TILE:-512}"
 export JOYOMNI_END_UPSCALE_PRELOAD="${JOYOMNI_END_UPSCALE_PRELOAD:-0}"
 
 python xvideo/serving/serve_joyomni_streaming.py \

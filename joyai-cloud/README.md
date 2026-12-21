@@ -21,14 +21,13 @@ bash ~/joyai-cloud/run_cloud.sh 480   # 或 720（96GB GPU）
 ## End-stage upscale（下傳畫面）
 JoyAI **推理**仍用 480p/720p；**下傳預覽**可在 VAE 解碼後做升頻（展場 1080 牆）。
 
-`run_cloud.sh` 預設（可用環境變數覆寫）：
+`run_cloud.sh` 預設（tile / 輸出尺寸依解碼畫面自動選，可用環境變數覆寫）：
 
 | 變數 | 預設 | 說明 |
 |------|------|------|
-| `JOYOMNI_END_UPSCALE_MODE` | `ai` | `off` / `classic` / `ai` |
-| `JOYOMNI_END_UPSCALE_WIDTH` | `1920` | 0 = 與解碼尺寸相同 |
-| `JOYOMNI_END_UPSCALE_HEIGHT` | `1080` | 同上 |
-| `JOYOMNI_END_UPSCALE_TILE` | `512` | AI 分塊推理；顯存緊可改 `256` |
+| `JOYOMNI_END_UPSCALE_MODE` | `ai` | `off` / `classic` / `ai`（UI 也可切） |
+| `JOYOMNI_END_UPSCALE_WIDTH` / `HEIGHT` | `auto` | 未設：x2 若塞得進 1920×1080 就用 x2（480p→1680×960），否則 letterbox 到 cap（720p→1080）。`0` = 跟解碼一樣大 |
+| `JOYOMNI_END_UPSCALE_TILE` | `auto` | 未設：先全圖，OOM 再 512、256。`0` = 強制全圖 |
 | `JOYOMNI_END_UPSCALE_PRELOAD` | `1` | 啟動時預載 SR 模型 |
 
 關閉升頻對照：
@@ -89,4 +88,6 @@ ssh -i key.pem -L 8080:localhost:8080 ubuntu@<EC2_IP>
 `ls -lh $WS/JoyAI-Video-Edit/deploy/deps/checkpoints/upscale/RealESRGAN_x2plus.pth`
 
 ### 5. 效能調校
-FPS 明顯下降時：`JOYOMNI_END_UPSCALE_TILE=256` 或 `MODE=classic`。
+自動路徑會先全圖 SR；OOM 才切 tile。若仍明顯掉幀：`JOYOMNI_END_UPSCALE_TILE=256` 或 `MODE=classic`。輸出尺寸可強制 `JOYOMNI_END_UPSCALE_WIDTH=1920 JOYOMNI_END_UPSCALE_HEIGHT=1080`。
+
+若舊 tmux/shell 還留著先前的 `JOYOMNI_END_UPSCALE_WIDTH=1920` / `TILE=512`，先 `unset` 這三個變數才會走自動。

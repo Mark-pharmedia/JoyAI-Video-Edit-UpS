@@ -2257,17 +2257,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=os.environ.get("JOYOMNI_END_UPSCALE_MODE", "off"),
         help="Post-decode downlink upscale (after VAE, before JPEG/h264 pack).",
     )
+    from xvideo.serving.end_upscale.config import parse_dim as _parse_upscale_dim
+
     parser.add_argument(
         "--end-upscale-width",
-        type=int,
-        default=int(os.environ.get("JOYOMNI_END_UPSCALE_WIDTH", "0") or 0),
-        help="Output width for end upscale (0 = same as decoded frame).",
+        type=_parse_upscale_dim,
+        default=_parse_upscale_dim(os.environ.get("JOYOMNI_END_UPSCALE_WIDTH")),
+        help="Downlink width after upscale. Default auto: native x2 if it fits 1920x1080, else letterbox to that cap. 0 = decoded size.",
     )
     parser.add_argument(
         "--end-upscale-height",
-        type=int,
-        default=int(os.environ.get("JOYOMNI_END_UPSCALE_HEIGHT", "0") or 0),
-        help="Output height for end upscale (0 = same as decoded frame).",
+        type=_parse_upscale_dim,
+        default=_parse_upscale_dim(os.environ.get("JOYOMNI_END_UPSCALE_HEIGHT")),
+        help="Downlink height after upscale. Default auto (see --end-upscale-width). 0 = decoded size.",
     )
     parser.add_argument(
         "--end-upscale-weights",

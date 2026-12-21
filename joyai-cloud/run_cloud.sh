@@ -69,12 +69,9 @@ if [ "$GPU_MEM" -lt 60000 ]; then
   if [ "$RES" = 720 ]; then echo "720p needs a 96 GB card; using 480p."; RES=480; fi
 fi
 
-# End-stage downlink upscale: JoyAI inference stays at 480/720; wall can be 1080p via AI SR.
+# End-stage downlink upscale: JoyAI inference stays at 480/720; tile/output size are auto.
 EXTRA_ENV+=(
   JOYOMNI_END_UPSCALE_MODE="${JOYOMNI_END_UPSCALE_MODE:-ai}"
-  JOYOMNI_END_UPSCALE_WIDTH="${JOYOMNI_END_UPSCALE_WIDTH:-1920}"
-  JOYOMNI_END_UPSCALE_HEIGHT="${JOYOMNI_END_UPSCALE_HEIGHT:-1080}"
-  JOYOMNI_END_UPSCALE_TILE="${JOYOMNI_END_UPSCALE_TILE:-512}"
   JOYOMNI_END_UPSCALE_PRELOAD="${JOYOMNI_END_UPSCALE_PRELOAD:-1}"
 )
 
@@ -105,7 +102,7 @@ aws_public_ip() {
 }
 
 echo "GPU: $GPU_NAME (${GPU_MEM} MiB) | inference ${W}x${H} @ ${FPS} | PE: $PE_BACKEND"
-echo "End-upscale: mode=${JOYOMNI_END_UPSCALE_MODE:-ai} output=${JOYOMNI_END_UPSCALE_WIDTH:-1920}x${JOYOMNI_END_UPSCALE_HEIGHT:-1080} tile=${JOYOMNI_END_UPSCALE_TILE:-512}"
+echo "End-upscale: mode=${JOYOMNI_END_UPSCALE_MODE:-ai} output=${JOYOMNI_END_UPSCALE_WIDTH:-auto}x${JOYOMNI_END_UPSCALE_HEIGHT:-auto} tile=${JOYOMNI_END_UPSCALE_TILE:-auto}"
 echo "Workspace: $WS"
 echo "Log: $LOG"
 echo
