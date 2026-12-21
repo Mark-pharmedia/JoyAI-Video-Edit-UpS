@@ -18,4 +18,5 @@ deploy/tmp/
 
 # Hugging Face Space checkout (never commit to the public repo)
 deploy/hf_space/
+joyai-space/
 .DS_Store
